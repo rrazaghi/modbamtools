@@ -67,7 +67,6 @@ def cluster2dicts(bams, chrom, start, end, min_cov=0.9):
     clusterer = hdbscan.HDBSCAN(metric="hamming", min_cluster_size=10, min_samples=5)
     clusterer.fit(df.to_numpy())
     cl_labels = sorted(list(clusterer.labels_))
-    print(cl_labels)
     out = {}
     for read_id, cluster in zip(list(df.index), clusterer.labels_):
         new_id = cluster + 1
@@ -80,5 +79,10 @@ def cluster2dicts(bams, chrom, start, end, min_cov=0.9):
     out = collections.OrderedDict(sorted(out.items()))
     names = ["Cluster " + str(cl) for cl in out.keys()]
     dicts = [v for v in out.values()]
+
+    # If no clusters were found (all reads classified as noise), return all reads as a single group
+    if len(dicts) == 0:
+        names = ["All Reads (No Clusters)"]
+        dicts = [dict_per_read_mod]
 
     return dicts, names
