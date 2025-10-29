@@ -63,18 +63,37 @@ def calc_freq(dict_per_read_mod, start, end):
 
     #     freq_smooth["y"] = lowess(freq["y"], freq["x"], frac=0.1,return_sorted=False)
     length = len(freq["y"])
+
+    # For very small datasets, don't smooth
+    if length < 3:
+        freq_smooth["y"] = freq["y"]
+        freq_smooth["x"] = freq["x"]
+        return freq, freq_smooth
+
+    # Choose window and polynomial order based on data length
     if length <= 5:
-        window = 1
-        poly = 0
+        window = 3
+        poly = 1
     elif (length > 5) & (length <= 20):
-        window = 5
-        poly = 3
+        window = min(5, length if length % 2 == 1 else length - 1)
+        poly = min(3, window - 1)
     elif (length > 20) & (length <= 50):
-        window = 19
-        poly = 3
+        window = min(19, length if length % 2 == 1 else length - 1)
+        poly = min(3, window - 1)
     else:
-        window = 51
-        poly = 3
+        window = min(51, length if length % 2 == 1 else length - 1)
+        poly = min(3, window - 1)
+
+    # Ensure window is odd and less than or equal to length
+    if window % 2 == 0:
+        window = min(window - 1, length)
+    if window > length:
+        window = length if length % 2 == 1 else length - 1
+    if window < 3:
+        window = 3
+    if window <= poly:
+        poly = window - 1
+
     freq_smooth["y"] = savgol_filter(freq["y"], window, poly)
     freq_smooth["x"] = freq["x"]
     return freq, freq_smooth

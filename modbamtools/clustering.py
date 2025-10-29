@@ -63,11 +63,34 @@ def cluster2dicts(bams, chrom, start, end, min_cov=0.9):
     df = df[df.columns[df.columns.isin(range(start, end))]]
     df = df.reindex(sorted(df.columns), axis=1)
     df.fillna(0, inplace=True)
-    # if (df.shape[0] > 15) & (df.shape[1] > 5):
-    clusterer = hdbscan.HDBSCAN(metric="hamming", min_cluster_size=10, min_samples=5)
+
+    # Check if we have enough reads for clustering
+    # Adjust parameters based on number of reads available
+    if df.shape[0] >= 15:
+        min_samples_for_clustering = 3
+        min_cluster_size = 5
+    else:
+        min_samples_for_clustering = 2
+        min_cluster_size = 3
+
+    if df.shape[0] == 0:
+        # No reads in the region - return empty results
+        print(f"No reads in region after filtering")
+        names = ["No Reads in Region"]
+        dicts = [{}]
+        return dicts, names
+    elif df.shape[0] < min_samples_for_clustering:
+        # Too few reads for clustering - return all reads as single group
+        print(f"Insufficient reads for clustering: {df.shape[0]} reads (need {min_samples_for_clustering})")
+        names = ["All Reads (Insufficient for Clustering)"]
+        dicts = [dict_per_read_mod]
+        return dicts, names
+
+    # Proceed with clustering
+    clusterer = hdbscan.HDBSCAN(metric="hamming", min_cluster_size=min_cluster_size, min_samples=min_samples_for_clustering)
     clusterer.fit(df.to_numpy())
     cl_labels = sorted(list(clusterer.labels_))
-    print(cl_labels)
+    print(f"Clustering: {df.shape[0]} reads, {df.shape[1]} positions, labels: {set(clusterer.labels_)}")
     out = {}
     for read_id, cluster in zip(list(df.index), clusterer.labels_):
         new_id = cluster + 1
@@ -80,5 +103,10 @@ def cluster2dicts(bams, chrom, start, end, min_cov=0.9):
     out = collections.OrderedDict(sorted(out.items()))
     names = ["Cluster " + str(cl) for cl in out.keys()]
     dicts = [v for v in out.values()]
+
+    # If no clusters were found (all reads classified as noise), return all reads as a single group
+    if len(dicts) == 0:
+        names = ["All Reads (No Clusters)"]
+        dicts = [dict_per_read_mod]
 
     return dicts, names
